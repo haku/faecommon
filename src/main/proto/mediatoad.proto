@@ -11,19 +11,26 @@ message MediaNode {
   string id = 1;
   string title = 2;
   string parent_id = 3;
+  MediaItem art = 4;
 }
 
 message MediaItem {
   string id = 1;
-  string title = 2;
   string mime_type = 3;
   int64 file_length = 4;
-  int64 file_created_millis = 9;
-  int64 file_modified_millis = 10;
-  string sha1 = 8;
-  int64 duration_millis = 5;
+
+  optional string title = 2;
+  optional int64 file_created_millis = 9;  // TODO change to ADDED and take from DB?
+  optional int64 file_modified_millis = 10;
+  optional string sha1 = 8;
+  optional int64 duration_millis = 5;
   repeated MediaTag tag = 6;
-  bool excluded = 7;
+  optional bool excluded = 7;
+  optional int64 added_millis = 14;
+  optional int64 last_played_millis = 11;
+  optional int32 start_count = 12;
+  optional int32 complete_count = 13;
+  optional MediaItem art = 15;
 }
 
 message MediaTag {
@@ -58,11 +65,14 @@ service Media {
   rpc HasMedia (HasMediaRequest) returns (HasMediaReply) {}
   rpc ReadMedia (ReadMediaRequest) returns (stream ReadMediaReply) {}
   rpc ListNode (ListNodeRequest) returns (ListNodeReply) {}
+  rpc ListAlbums (ListAlbumsRequest) returns (ListAlbumsReply) {}
   rpc Search (SearchRequest) returns (SearchReply) {}
   rpc ChooseMedia (ChooseMediaRequest) returns (ChooseMediaReply) {}
   rpc RecordPlayback (RecordPlaybackRequest) returns (RecordPlaybackReply) {}
   rpc UpdateTags (UpdateTagsRequest) returns (UpdateTagsReply) {}
   rpc UpdateExcluded (UpdateExcludedRequest) returns (UpdateExcludedReply) {}
+  rpc TopTags (TopTagsRequest) returns (TopTagsReply) {}
+  rpc SearchTags (SearchTagsRequest) returns (SearchTagsReply) {}
 }
 
 message AboutRequest {}
@@ -100,11 +110,25 @@ message ReadMediaReply {
 
 message ListNodeRequest {
   string node_id = 1;
+  optional string collection_name = 2;
 }
 message ListNodeReply {
   MediaNode node = 1;
   repeated MediaNode child = 2;
   repeated MediaItem item = 3;
+}
+
+message Album {
+  string title = 1;
+  string node_id = 2;
+  optional MediaItem art = 3;
+  int32 audio_item_count = 4;
+  int32 video_item_count = 5;
+}
+message ListAlbumsRequest {
+}
+message ListAlbumsReply {
+  repeated Album album = 1;
 }
 
 enum SortField {
@@ -130,6 +154,7 @@ message SearchRequest {
   string query = 1;
   int32 max_results = 2;
   repeated SortBy sort_by = 3;
+  optional string collection_name = 4;
 }
 message SearchReply {
   repeated MediaItem result = 1;
@@ -149,6 +174,9 @@ enum ChooseMethod {
   // prefer to choose media that has not been played as many times,
   // but still some amount of randomness.
   LESS_PLAYED = 3;
+
+  // like LESS_PLAYED, but with with a non-linear weighting.
+  LESS_PLAYED_2 = 4;
 }
 message ChooseMediaRequest {
   // scope from which media is chosen.  if omitted then scope is all media.
@@ -159,6 +187,8 @@ message ChooseMediaRequest {
 
   // how many unique files to choose, must be at least 1.
   int32 count = 3;
+
+  optional string collection_name = 4;
 }
 message ChooseMediaReply {
   repeated MediaItem item = 1;
@@ -207,3 +237,31 @@ message UpdateExcludedRequest {
   repeated ExcludedChange change = 1;
 }
 message UpdateExcludedReply {}
+
+
+message TagAndCount {
+  MediaTag tag = 1;
+  int32 count = 2;
+}
+
+message TopTagsRequest {
+  optional string node_id = 1;
+  optional string collection_name = 2;
+}
+message TopTagsReply {
+  repeated TagAndCount tag = 1;
+}
+
+enum TagSearchMode {
+  UNSPECIFIED_TAG_SEARCH_MODE = 0;
+  TAG_STARTS_WITH = 1;
+  TAG_CONTAINS = 2;
+}
+
+message SearchTagsRequest {
+  string query = 1;
+  TagSearchMode mode = 2;
+}
+message SearchTagsReply {
+  repeated TagAndCount tag = 1;
+}
